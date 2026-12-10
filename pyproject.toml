@@ -30,7 +30,7 @@ build-backend = "hatchling.build"
 packages = ["src/rag_lab"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["test"]
 addopts = "-q"
 
 [tool.ruff]
