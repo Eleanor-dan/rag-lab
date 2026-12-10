@@ -46,6 +46,24 @@ def _avoid_code_fence(text: str, start: int, end: int) -> int:
     closing = text.find("```", end)
     return closing + 3 if closing != -1 else len(text)
 
+def _avoid_table(text: str, end:int) -> int:
+    line_start = text.rfind("\n",0, end) + 1
+    if not text[line_start: end].lstrip().startswith("|"):
+        return end
+
+    position = end
+    while True:
+        newline = text.find("\n", position)
+        if newline == -1:
+            return len(text)
+        new_start = newline + 1
+        new_end = text.find("\n", new_start)
+        next_line = text[new_start: new_end if new_end != -1 else len(text)]
+        if next_line.lstrip().startswith("|"):
+            position = new_start
+            continue
+        return newline
+
 def _window(text: str, size: int, overlap: int) -> list[tuple[int, int, str]]:
     n = len(text)
     if n == 0:
@@ -62,6 +80,7 @@ def _window(text: str, size: int, overlap: int) -> list[tuple[int, int, str]]:
             if cut > start:
                 end = cut
             end = _avoid_code_fence(text, start, end)
+            end = _avoid_table(text, end)
 
         piece = text[start: end].strip()
         if piece:

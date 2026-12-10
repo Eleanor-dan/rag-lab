@@ -77,3 +77,23 @@ def test_chunk_offsets_are_ordered() -> None:
 
     starts = [chunk.char_start for chunk in chunks]
     assert starts == sorted(starts)
+
+def test_table_rows_are_never_cut_in_half() -> None:
+    table = "| id | name |\n| --- | --- |\n" + "".join(
+        f"| {i} | row-{i} |\n" for i in range(20)
+    )
+    doc = Document(source="a.md", title="t", text="前文\n\n" + table + "\n后文")
+
+    chunks = chunk_document(doc, chunk_size=80, overlap=0, parent_size=2000)
+
+    joined = "\n".join(chunk.content for chunk in chunks)
+    # 20 行数据行必须一行不少：少一行就说明某行被切成两半了。
+    assert joined.count("| row-") == 20
+
+
+def test_short_document_is_one_chunk() -> None:
+    doc = Document(source="a.txt", title="t", text="很短的一段话")
+
+    chunks = chunk_document(doc, chunk_size=100, overlap=10, parent_size=200)
+
+    assert len(chunks) == 1
