@@ -92,7 +92,7 @@ def to_report(stats: IngestStats, root: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="rag-ingest", description="入库：解析 → 切分 → embedding → pgvector")
     parser.add_argument("path", nargs="?", default="docs/corpus")
-    parser.add_argument("--dry_run", action="store-true", help="只统计，不调用 embedding、不写库")
+    parser.add_argument("--dry_run", action="store_true", help="只统计，不调用 embedding、不写库")
     parser.add_argument("--report", help="把统计写到Markdown文件")
     args = parser.parse_args(argv)
 
@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     embedder = OpenAIEmbedder(settings)
-    stats = ingest(root, store=store, emdedder=embedder, settings=settings, dry_run=args.dry_run)
+    stats = ingest(root, store=store, embedder=embedder, settings=settings, dry_run=args.dry_run)
 
     print(
         f"documents={stats.documents} chunks={stats.chunks} "
