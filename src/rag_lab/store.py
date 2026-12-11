@@ -95,7 +95,7 @@ class PgVectorStore:
             row = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()
         return int(row[0]) if row else 0
 
-    def check_dimensions(vectors: list[list[float]], dim: int) -> None:
+    def check_dimensions(self, vectors: list[list[float]], dim: int) -> None:
         for index, vector in enumerate(vectors):
             if len(vector) != dim:
                 raise ValueError(
@@ -129,7 +129,7 @@ class PgVectorStore:
                 for source in {chunk.source for chunk in chunks}:
                     cur.execute(
                         """
-                        INSERT INTO document (source) VALUES(%s)
+                        INSERT INTO documents (source) VALUES(%s)
                         ON CONFLICT(source) DO UPDATE SET ingested_at = now()
                         """,
                         (source,),
@@ -169,7 +169,7 @@ class PgVectorStore:
                    1 - (embedding <=> %s::vector) AS score
             FROM chunks
             {where}
-            ORDER BY embedding <==> %s::vector
+            ORDER BY embedding <=> %s::vector
             LIMIT %s
             """
         with self.connect() as conn:
