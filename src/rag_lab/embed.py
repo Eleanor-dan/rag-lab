@@ -36,7 +36,7 @@ class OpenAIEmbedder:
 
     def embed_batch(self, texts: list[str]) -> list[list[float]]:
         response = self._client.embeddings.create(model = self.model, input = texts, dimensions=self.dim)
-        vectors = [item.emdedding for item in response.data]
+        vectors = [item.embedding for item in response.data]
         for vector in vectors:
             if len(vector) != self.dim:
                 raise ValueError(
