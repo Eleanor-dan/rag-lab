@@ -1,0 +1,20 @@
+{"id": "q1", "query": "KV Cache 显存占用怎么估算", "expected_source": "ops/kv-cache.md", "expected_keywords": ["layers"]}
+{"id": "q2", "query": "decode 阶段为什么是 memory-bound", "expected_source": "ops/kv-cache.md", "expected_keywords": ["带宽"]}
+{"id": "q3", "query": "推理时缓存 Key Value 有什么用", "expected_source": "ops/kv-cache.md", "expected_keywords": ["注意力"]}
+{"id": "q4", "query": "pgvector 建表用什么类型", "expected_source": "ops/pgvector.md", "expected_keywords": ["vector"]}
+{"id": "q5", "query": "向量相似度怎么算", "expected_source": "ops/pgvector.md", "expected_keywords": ["余弦"]}
+{"id": "q6", "query": "type vector does not exist 怎么修", "expected_source": "ops/pgvector.md", "expected_keywords": ["EXTENSION"]}
+{"id": "q7", "query": "expected 1536 dimensions 报错", "expected_source": "ops/pgvector.md", "expected_keywords": ["维度"]}
+{"id": "q8", "query": "SSE 每条消息的格式", "expected_source": "dev/sse.md", "expected_keywords": ["data:"]}
+{"id": "q9", "query": "流式输出被 nginx 缓冲了怎么办", "expected_source": "dev/sse.md", "expected_keywords": ["X-Accel-Buffering"]}
+{"id": "q10", "query": "curl 怎么看流式输出", "expected_source": "dev/sse.md", "expected_keywords": ["-N"]}
+{"id": "q11", "query": "显存估算公式里有哪些因子", "expected_source": "ops/kv-cache.md", "expected_keywords": ["head_dim"]}
+{"id": "q12", "query": "向量数据库的维度必须一致吗", "expected_source": "ops/pgvector.md", "expected_keywords": ["维度"]}
+{"id": "q13", "query": "服务端推送的事件流协议叫什么", "expected_source": "dev/sse.md", "expected_keywords": ["text/event-stream"]}
+{"id": "q14", "query": "余弦距离用哪个运算符", "expected_source": "ops/pgvector.md", "expected_keywords": ["<=>"]}
+{"id": "q15", "query": "生成 token 时重复计算注意力的问题", "expected_source": "ops/kv-cache.md", "expected_keywords": ["重算"]}
+{"id": "q16", "query": "反向代理缓冲导致看起来不流式", "expected_source": "dev/sse.md", "expected_keywords": ["缓冲"]}
+{"id": "q17", "query": "向量扩展怎么安装", "expected_source": "ops/pgvector.md", "expected_keywords": ["EXTENSION"]}
+{"id": "q18", "query": "流式结束标记是什么", "expected_source": "dev/sse.md", "expected_keywords": ["DONE"]}
+{"id": "q19", "query": "序列长度和显存的关系", "expected_source": "ops/kv-cache.md", "expected_keywords": ["seq_len"]}
+{"id": "q20", "query": "embedding 换模型后要做什么", "expected_source": "ops/pgvector.md", "expected_keywords": ["重建"]}
