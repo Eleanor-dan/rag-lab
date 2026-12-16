@@ -22,3 +22,13 @@ class Settings(BaseSettings):
     chunk_size: int = Field(default=400, ge=50, le=4000)
     chunk_overlap: int = Field(default=60, ge=0)
     parent_size: int = Field(default=1200, ge=100)
+
+    ask_model: str = Field(default="glm-5.3")
+    ask_temperature: float = Field(default=0.0, ge=0, le=2)
+    max_tokens: int = Field(default=1024, ge=64)
+    max_context_chars: int = Field(default=6000, ge=500)
+    per_chunk_chars: int = Field(default=800, ge=200)
+    corpus_root: str = Field(default="docs/corpus")
+    top_k: int = Field(default=5, ge=1, le=50)
+    min_score: float = Field(default=0.30, ge=0.0, le=1.0)
+
