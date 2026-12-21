@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
+from collections.abc import Iterator
 
 from .citations import Citation, build_citations
 from .config import Settings
@@ -57,6 +58,21 @@ class OpenAICompleter:
             else {}
         )
         return response.choices[0].message.content or ""
+    
+    def stream(self, messages: list[dict[str, str]], **_:object) -> Iterator[str]:
+        response = self._client.chat.completions.create(
+            model = self.model,
+            messages = messages,
+            temperature = self.temperature,
+            max_tokens = self.max_tokens,
+            stream = True,
+        )
+        for res in response:
+            if not res.choices:
+                continue
+            text = res.choices[0].delta.content
+            if text:
+                yield text
 
 class VectorRetriever:
     def __init__(self, settings:Settings) -> None:
@@ -154,6 +170,33 @@ def ask(
         citation_ok=check.ok,
         citation_missing=check.missing
     )
+
+def stream_ask(
+    question: str,
+    *,
+    settings: Settings | None = None,
+    llm = None,
+    retriever = None,
+):
+    settings = settings or Settings()
+    retriever = retriever or VectorRetriever(settings)
+    llm = llm or OpenAICompleter(settings)
+
+    hits = retriever.retrieve(question, top_k = settings.top_k)
+    if should_refuse(hits, settings.min_score):
+        yield {"event": "citations", "data": []}
+        yield {"event": "token", "data": {"text": REFUSAL}}
+        yield {"event": "done", "data": {"refused": True}}
+        return
+
+    citations = build_citations(hits, Path(settings.corpus_root))
+    yield {"event": "citations", "data": [asdict(c) for c in citations]}
+
+    context = assemble_context(hits, citations, max_chars=settings.max_context_chars)
+    for text in llm.stream(build_messages(question, context)):
+        yield {"event": "token", "data": {"text": text}}
+
+    yield {"event": "done", "data": {"refused": False}}
 
 def main(argv: list[str] | None = None) -> int:
     import argparse

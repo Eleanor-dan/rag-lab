@@ -58,3 +58,48 @@ def test_ask_uses_rewritten_queries(tmp_path) -> None:
 
     assert retriever.queries == ["query-a", "query-b"]
     assert result.answer == "答案 [1]"
+
+
+class _FakeStreamLLM:
+    def stream(self, messages):
+        yield "答"
+        yield "案 [1]"
+
+
+def test_stream_ask_emits_citations_tokens_and_done(tmp_path: Path) -> None:
+    from rag_lab.ask import stream_ask
+
+    (tmp_path / "ops").mkdir()
+    (tmp_path / "ops" / "pgvector.md").write_text("第一行\n第二行", encoding="utf-8")
+    hits = [make_hit("第二行", char_start=4)]
+
+    events = list(
+        stream_ask(
+            "q",
+            settings=_settings(tmp_path),
+            llm=_FakeStreamLLM(),
+            retriever=FakeRetriever(hits),
+        )
+    )
+
+    assert events[0]["event"] == "citations"
+    assert events[0]["data"][0]["line_start"] == 2
+    assert events[1] == {"event": "token", "data": {"text": "答"}}
+    assert events[-1] == {"event": "done", "data": {"refused": False}}
+
+
+def test_stream_ask_refusal_stops_immediately(tmp_path: Path) -> None:
+    from rag_lab.ask import REFUSAL, stream_ask
+
+    events = list(
+        stream_ask(
+            "q",
+            settings=_settings(tmp_path),
+            llm=_FakeStreamLLM(),
+            retriever=FakeRetriever([]),
+        )
+    )
+
+    assert [event["event"] for event in events] == ["citations", "token", "done"]
+    assert events[1]["data"] == {"text": REFUSAL}
+    assert events[-1]["data"] == {"refused": True}
