@@ -65,7 +65,8 @@ class InMemoryStore:
         hits.sort(key=lambda hit: hit.score, reverse=True)
         return hits[: top_k]
 
-
+    def all_chunks(self, limit: int = 200000) -> list[Chunk]:
+        return [chunk for chunk, _  in self._items][: limit]
 
 class PgVectorStore:
     def __init__(self, dsn: str, dim: int = 1024) -> None:
@@ -188,6 +189,28 @@ class PgVectorStore:
                     char_end=row[7],
                 ),
                 score=float(row[8]),
+            )
+            for row in rows
+        ]
+
+    def all_chunks(self, limit: int = 200000) -> list[Chunk]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT source, heading, ord, content, content_hash, parent_id,
+                        char_start, char_end
+                from chunks
+                ORDER BY source, ord
+                LIMIT %s
+                """,
+                (limit,),
+            ).fetchall()
+
+        return [
+            Chunk(
+                content=row[3], source=row[0], heading=row[1], ord=row[2],
+                content_hash=row[4], parent_id=row[5],
+                char_start=row[6], char_end=row[7],
             )
             for row in rows
         ]

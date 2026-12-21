@@ -49,3 +49,14 @@ def test_search_handles_zero_vector() -> None:
     hits = store.search([1.0, 0.0])
 
     assert hits[0].score == 0.0
+
+def test_all_chunks_is_stable_and_ordered() -> None:
+    store = InMemoryStore()
+    store.upsert(
+        [Chunk(content="b", source="b.md", content_hash="1"),
+         Chunk(content="a", source="a.md", content_hash="2")],
+        [[1.0], [1.0]],
+    )
+
+    chunks = store.all_chunks()
+    assert [c.source for c in chunks] == ["b.md", "a.md"]   # 插入顺序

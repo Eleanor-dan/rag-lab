@@ -22,6 +22,7 @@ class Chunk:
 class SearchHit:
     chunk: Chunk
     score: float
+    raw_score: float = 0.0
 
 @dataclass
 class IngestStats:
