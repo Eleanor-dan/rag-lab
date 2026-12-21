@@ -10,6 +10,9 @@ from .embed import OpenAIEmbedder
 from .store import PgVectorStore
 from .prompt import assemble_context, build_messages
 from .types import SearchHit
+from .verify import verify_citations, strip_invalid
+from .hybrid import HybridRetriever, BM25Index
+from .rerank import HttpReranker, HeuristicReranker
 
 REFUSAL = "资料中没有相关内容。你可以换一种问法，或补充相关文档。"
 
@@ -22,6 +25,8 @@ class Answer:
     timings: dict[str, int] = field(default_factory=dict)
     suggestions: list[str] = field(default_factory=list)
     cost_cny: float = 0.0
+    citation_ok: bool = True
+    citation_missing: bool = False
 
 class OpenAICompleter:
     def __init__(self, settings:Settings):
@@ -63,7 +68,7 @@ class VectorRetriever:
         return self.store.search(vector, top_k=top_k)
 
 def should_refuse(hits, min_score: float) -> bool:
-    return not hits or hits[0].score < min_score
+    return not hits or (hits[0].raw_score or hits[0].score) < min_score
 
 def nearby_titles(hits, limit: int = 3) -> list[str]:
     seen: list[str] = []
@@ -88,7 +93,12 @@ def ask(
     llm = llm or OpenAICompleter(settings)
 
     started = time.perf_counter()
-    hits = retriever.retrieve(question, top_k)
+    if settings.rewrite_enabled and llm is not None:
+        from .rewrite import rewrite, retrieve_multi
+        queries = rewrite(question, llm=llm)
+        hits = retrieve_multi(retriever, queries, top_k=top_k)
+    else:
+        hits = retriever.retrieve(question, top_k)
     retrieved = time.perf_counter()
 
     if not hits:
@@ -99,8 +109,13 @@ def ask(
                     "generate_ms": 0,
                     "total_ms": int((retrieved - started) * 1000)},
         )
+    min_score = (
+        settings.min_rank_score
+        if getattr(retriever, "scoring", "") == "rerank"
+        else settings.min_score
+    )
 
-    if should_refuse(hits, settings.min_score):
+    if should_refuse(hits, min_score):
         return Answer(
             answer=REFUSAL,
             refused=True,
@@ -113,6 +128,17 @@ def ask(
     citations = build_citations(hits, Path(settings.corpus_root))
     context = assemble_context(hits, citations,max_chars=settings.max_context_chars, per_chunk_chars=settings.per_chunk_chars)
     raw = llm.complete(build_messages(question, context))
+    check = verify_citations(raw, len(citations))
+    if not check.ok:
+        fix = (
+            f"你引用了不存在的标号：{check.invalid}。"
+            f"你只能使用1..{len(citations)}。请重写答案"
+        )
+        retry = llm.complete(build_messages(question, context)
+                             + [{"role":"assistant", "content": raw}, {"role": "user", "content": fix}]).strip()
+        check = verify_citations(retry, len(citations))
+        raw = retry if check.ok else strip_invalid(retry, len(citations))
+
     finished = time.perf_counter()
 
     usage = getattr(llm, "last_usage", {}) or {}
@@ -125,6 +151,8 @@ def ask(
             "generate_ms": int((finished - retrieved) * 1000),
             "total_ms": int((finished - started) * 1000),
         },
+        citation_ok=check.ok,
+        citation_missing=check.missing
     )
 
 def main(argv: list[str] | None = None) -> int:
@@ -132,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="rag-ask", description="带引用的回答")
     parser.add_argument("question")
     parser.add_argument("--top-k", type=int, default=5)
+    parser.add_argument("--mode", choices=["vector", "bm25", "hybrid"], default="hybrid")
+    parser.add_argument("--rerank", action="store_true", help="启用重排")
     args = parser.parse_args(argv)
 
     settings = Settings()
@@ -139,7 +169,31 @@ def main(argv: list[str] | None = None) -> int:
         print("RAG_API_KEY is not set.")
         return 2
 
-    result = ask(args.question, settings=settings, top_k=args.top_k)
+    reranker = None
+    if args.rerank:
+        if settings.rerank_provider == "http":
+            reranker = HttpReranker(
+                url= settings.rerank_url,
+                api_key=settings.rerank_api_key,
+                model=settings.rerank_model,
+                timeout=settings.rerank_timeout,
+            )
+        else:
+            reranker = HeuristicReranker()
+
+    if args.mode == "vector":
+        retriever = VectorRetriever(settings)
+    else:
+        chunks = PgVectorStore(settings.database_url, settings.embed_dim).all_chunks()
+        retriever = HybridRetriever(
+            embedder=OpenAIEmbedder(settings),
+            store = PgVectorStore(settings.database_url, settings.embed_dim),
+            bm25=BM25Index(chunks),
+            mode=args.mode,
+            reranker=reranker,
+        )
+
+    result = ask(args.question, retriever=retriever, settings=settings, top_k=args.top_k)
     print(result.answer)
     if result.citations:
         print("\n引用：")

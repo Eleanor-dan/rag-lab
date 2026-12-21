@@ -32,3 +32,13 @@ class Settings(BaseSettings):
     top_k: int = Field(default=5, ge=1, le=50)
     min_score: float = Field(default=0.30, ge=0.0, le=1.0)
 
+    rerank_provider: str = Field(default="heuristic")   # heuristic | http
+    rerank_url: str = Field(default="")
+    rerank_api_key: str = Field(default="")
+    rerank_model: str = Field(default="")
+    rerank_timeout: float = Field(default=3.0, ge=0.5, le=30)
+    min_rerank_score: float = Field(default=0.0)
+
+    rewrite_enabled: bool = Field(default=False)
+
+
